@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Control deslizante</title>
+    
+
+  </head>
+    
+  <body>
+  <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; background-color: #f4f7f6; color: #333; padding: 20px; }
+  .container { max-width: 800px; margin: 0 auto; background-color: #ffffff; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05); text-align: center; }
+  h1 { color: #005a9c; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+  .controles { margin: 20px 0; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  button { font-size: 15px; padding: 12px 18px; border: none; border-radius: 5px; cursor: pointer; transition: all 0.3s ease; font-weight: bold; }
+  #btn-homo { background-color: #007bff; color: white; }
+  #btn-homo:hover { background-color: #0056b3; }
+  .btn-hetero { background-color: #dc3545; color: white; }
+  .btn-hetero:hover { background-color: #a71d2a; }
+  .controles-slider { margin: 25px 0 15px 0; text-align: center; }
+  .controles-slider label { display: block; margin-bottom: 8px; font-weight: bold; color: #555; }
+  #slider-hetero { width: 70%; cursor: pointer; }
+  #slider-valor { font-weight: bold; color: #005a9c; margin-left: 10px; font-size: 1.1em; }
+  #grafico { width: 100%; height: 550px; margin-top: 20px; }
+  #explicacion { font-size: 1em; color: #555; background-color: #f9f9f9; border: 1px solid #ddd; padding: 15px; border-radius: 5px; margin-top: 20px; text-align: left; }
+</style>
+
+<div class="container">
+  <h1>Simulador 3D: Heteroscedasticidad en Regresión Múltiple</h1>
+  <p> Autor: Dr. Adrián Eduardo Pech Quijano
+  <p>Usa los botones para cambiar el *tipo* de dispersión. Usa el slider para cambiar la *intensidad*.</p>
+  
+  <div class="controles">
+    <button id="btn-homo">Generar Homocedástico</button>
+    <button id="btn-hetero-x1" class="btn-hetero">Hetero (depende de X1)</button>
+    <button id="btn-hetero-x2" class="btn-hetero">Hetero (depende de X2)</button>
+    <button id="btn-hetero-ambas" class="btn-hetero">Hetero (depende de X1 y X2)</button>
+  </div>
+  
+  <div class="controles-slider">
+    <label for="slider-hetero">Intensidad de Heteroscedasticidad:</label>
+    <input type="range" id="slider-hetero" min="0" max="5" step="0.1" value="1.2">
+    <span id="slider-valor">1.2</span>
+  </div>
+
+  <div id="grafico"></div>
+  
+  <p id="explicacion">
+    <b>Homocedasticidad:</b> Los puntos se distribuyen uniformemente (con la misma varianza) alrededor del plano de regresión.
+  </p>
+</div>
+
+
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+
+    // --- Parámetros del Modelo ---
+    const N_PUNTOS = 200;
+    const BETA_0 = 10;
+    const BETA_1 = 2.5;
+    const BETA_2 = 1.5;
+    const X_MAX = 50;
+    const DESV_EST_HOMO = 25;
+
+    // --- Elementos del DOM ---
+    const btnHomo = document.getElementById("btn-homo");
+    const btnHeteroX1 = document.getElementById("btn-hetero-x1");
+    const btnHeteroX2 = document.getElementById("btn-hetero-x2");
+    const btnHeteroAmbas = document.getElementById("btn-hetero-ambas");
+    const divGrafico = document.getElementById("grafico");
+    const txtExplicacion = document.getElementById("explicacion");
+    const sliderHetero = document.getElementById("slider-hetero");
+    const sliderValor = document.getElementById("slider-valor");
+
+    // --- ¡NUEVO! Variable de estado ---
+    // Guarda qué botón fue el último presionado
+    let modoActual = 'ninguno';
+
+    // --- Función Auxiliar (Igual) ---
+    function randn_bm() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // --- Función para Generar Datos (Igual) ---
+    function generarDatos(tipoHetero, factorHetero) {
+      let x1_vals = [];
+      let x2_vals = [];
+      let y_vals = []; 
+      for (let i = 0; i < N_PUNTOS; i++) {
+        let x1_i = Math.random() * X_MAX;
+        let x2_i = Math.random() * X_MAX;
+        let error;
+        let desv_est_i;
+        switch(tipoHetero) {
+          case 'x1': desv_est_i = (x1_i * factorHetero) + 5; error = randn_bm() * desv_est_i; break;
+          case 'x2': desv_est_i = (x2_i * factorHetero) + 5; error = randn_bm() * desv_est_i; break;
+          case 'ambas': desv_est_i = ((x1_i + x2_i) * (factorHetero / 2)) + 5; error = randn_bm() * desv_est_i; break;
+          case 'ninguno': default: error = randn_bm() * DESV_EST_HOMO; break;
+        }
+        let y_i = BETA_0 + (BETA_1 * x1_i) + (BETA_2 * x2_i) + error;
+        x1_vals.push(x1_i); x2_vals.push(x2_i); y_vals.push(y_i);
+      }
+      return {
+        datos: {
+          x: x1_vals, y: x2_vals, z: y_vals,
+          mode: "markers", type: "scatter3d", name: "Observaciones (Y)",
+          marker: { color: "rgba(0, 90, 156, 0.7)", size: 4 },
+        },
+        plano: {
+          x: [0, X_MAX], y: [0, X_MAX],
+          z: [
+            [BETA_0, BETA_0 + BETA_1 * X_MAX],
+            [BETA_0 + BETA_2 * X_MAX, BETA_0 + (BETA_1 * X_MAX) + (BETA_2 * X_MAX)]
+          ],
+          type: "surface", name: "Plano de Regresión", opacity: 0.6,
+          colorscale: 'Blues', showscale: false
+        },
+      };
+    }
+
+    // --- Función para Dibujar el Gráfico 3D (Igual) ---
+    function dibujarGrafico(datos, plano) {
+      const layout = {
+        title: "Gráfico de Dispersión 3D",
+        scene: {
+          xaxis: { title: "Variable X1" },
+          yaxis: { title: "Variable X2" },
+          zaxis: { title: "Variable Y (Dependiente)" },
+        },
+        margin: { l: 0, r: 0, b: 0, t: 40 }
+      };
+      if (typeof Plotly !== 'undefined') {
+         Plotly.newPlot(divGrafico, [datos, plano], layout);
+      } else {
+        divGrafico.innerHTML = "Error: No se pudo cargar la librería Plotly.";
+      }
+    }
+
+    // --- ¡NUEVO! Función central para dibujar ---
+    // Esta función lee el estado actual y el slider, y redibuja
+    function redibujarGrafico() {
+      const factor = parseFloat(sliderHetero.value); // Lee el valor actual del slider
+      const data = generarDatos(modoActual, factor); // Genera datos con el modo y factor actuales
+      dibujarGrafico(data.datos, data.plano); // Dibuja
+    }
+
+    // --- Listeners de los Botones (MODIFICADOS) ---
+    // Ahora solo cambian el 'modoActual', actualizan el texto y llaman a redibujar
+    btnHomo.addEventListener("click", () => {
+      modoActual = 'ninguno';
+      txtExplicacion.innerHTML =
+        "<b>Homocedasticidad:</b> Los puntos se distribuyen uniformemente alrededor del <b>plano</b>. La dispersión vertical (el error) es <b>constante</b>.";
+      redibujarGrafico();
+    });
+
+    btnHeteroX1.addEventListener("click", () => {
+      modoActual = 'x1';
+      txtExplicacion.innerHTML =
+        "<b>Hetero (depende de X1):</b> ¡Gira el gráfico! Observa cómo la dispersión de los puntos aumenta a medida que <b>X1</b> (eje rojo) aumenta.";
+      redibujarGrafico();
+    });
+
+    btnHeteroX2.addEventListener("click", () => {
+      modoActual = 'x2';
+      txtExplicacion.innerHTML =
+        "<b>Hetero (depende de X2):</b> ¡Gira el gráfico! Observa cómo la dispersión de los puntos aumenta a medida que <b>X2</b> (eje verde) aumenta.";
+      redibujarGrafico();
+    });
+
+    btnHeteroAmbas.addEventListener("click", () => {
+      modoActual = 'ambas';
+      txtExplicacion.innerHTML =
+        "<b>Hetero (depende de X1 y X2):</b> La dispersión aumenta a medida que los puntos se alejan del origen (0,0) a lo largo de <b>ambos ejes</b>. El 'cono' es diagonal.";
+      redibujarGrafico();
+    });
+    
+    // --- Listener del Slider (MODIFICADO) ---
+    // Ahora actualiza el texto Y llama a redibujar en cada movimiento
+    sliderHetero.addEventListener("input", (event) => {
+      sliderValor.textContent = event.target.value;
+      redibujarGrafico(); // ¡La magia está aquí!
+    });
+
+    // --- Dibujar el gráfico inicial ---
+    redibujarGrafico(); // Llama a la nueva función central
+
+  }); // Fin del 'DOMContentLoaded'
+</script>
+    
+  </body>
+  
+</html>
